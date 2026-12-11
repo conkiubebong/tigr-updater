@@ -1,0 +1,10 @@
+{
+  "name": "tigr-updater",
+  "description": "Check and apply application updates from GitHub Releases for Tigr programs.",
+  "latest": "",
+  "versions": {},
+  "imports": [
+    "tigr_updater"
+  ],
+  "verified_targets": []
+}
