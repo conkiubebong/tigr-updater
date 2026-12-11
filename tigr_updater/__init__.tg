@@ -1,0 +1,20 @@
+"""tigr_updater: check and apply application updates from GitHub Releases.
+
+Usage::
+
+    from tigr_updater import check_update, download_update, apply_update_windows, UpdateInfo
+
+    info = check_update("owner", "repo", "v1.0.0", ".exe")
+    if info.has_update:
+        ok = download_update(info.download_url, "new.exe", info.sha256)
+        if ok:
+            apply_update_windows("new.exe", "current.exe")
+
+Requires ``tigr-http`` for the HTTP client, ``tigr-json`` for JSON parsing and
+``tigr-sha256`` for digest verification.  The GitHub API endpoint is HTTPS; until
+``tigr-tls`` is available the network calls succeed only through an HTTP proxy or
+a local test server that mirrors the same JSON structure.
+"""
+
+from tigr_updater.updater import UpdateInfo, check_update, download_update, compare_versions
+from tigr_updater.updater_win import apply_update_windows

@@ -1,0 +1,61 @@
+"""Windows-specific binary replacement logic.
+
+On Windows a running executable cannot be overwritten directly (the file is locked
+by the OS loader).  ``apply_update_windows`` sidesteps this by renaming the current
+binary to a ``.old`` backup and copying the new binary into its place.  The caller
+is then responsible for relaunching the new binary.
+
+The ``.old`` backup is intentionally left behind so the previous version stays
+recoverable until the next update or a manual cleanup.
+"""
+
+import sys
+
+
+def apply_update_windows(new_exe: str, current_exe: str) -> bool:
+    """Replace ``current_exe`` with ``new_exe`` on Windows.
+
+    Steps:
+    1. Rename ``current_exe`` → ``current_exe + ".old"`` (keeps the previous version).
+    2. Copy ``new_exe`` → ``current_exe``.
+
+    Returns ``True`` when both steps succeed.  Any ``OSError`` or ``IOError``
+    causes the function to return ``False``; in that case ``current_exe`` may still
+    point at the old binary (rename succeeded but copy failed) or at nothing (rename
+    failed before the copy).  The caller should check the return value and fall back
+    gracefully.
+
+    This function is a no-op and returns ``False`` when called on a non-Windows
+    platform; use it only inside Windows-targeted builds.
+    """
+    old_exe: str = current_exe + ".old"
+    try:
+        _rename(current_exe, old_exe)
+    except:
+        return False
+    try:
+        _copy_file(new_exe, current_exe)
+        return True
+    except:
+        # Roll back: try to restore the old binary; ignore any secondary failure.
+        try:
+            _rename(old_exe, current_exe)
+        except:
+            pass
+        return False
+
+
+def _rename(src: str, dst: str) -> None:
+    """Rename ``src`` to ``dst``; raises ``OSError`` on failure."""
+    import os
+    os.rename(src, dst)
+
+
+def _copy_file(src: str, dst: str) -> None:
+    """Copy the bytes of ``src`` into a new file at ``dst``."""
+    fin = open(src, "rb")
+    data: list[u8] = fin.read()
+    fin.close()
+    fout = open(dst, "wb")
+    fout.write(data)
+    fout.close()

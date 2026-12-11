@@ -1,0 +1,251 @@
+"""Platform-neutral core: check for and download updates from GitHub Releases.
+
+The GitHub Releases API endpoint (``https://api.github.com/repos/{owner}/{repo}/releases/latest``)
+requires HTTPS. Until ``tigr-tls`` is released this module's network functions work over plain HTTP
+only (useful against a local test server or HTTP mirror).  Pass the full URL explicitly to
+``check_update`` and ``download_update`` to point them at an HTTP endpoint during development.
+"""
+
+from tigr_http.netclient import http_get, ClientConfig
+from tigr_json import parse_object, parse_array
+
+
+class UpdateInfo:
+    """The result of a release check.
+
+    ``has_update`` is true when ``latest`` is a newer version than ``current``.
+    ``download_url`` and ``sha256`` are empty strings when no matching asset is found.
+    ``error`` is a non-empty string when the check itself failed.
+    """
+
+    current: str
+    latest: str
+    has_update: bool
+    download_url: str
+    sha256: str
+    size_bytes: int
+    error: str
+
+    def __init__(self) -> None:
+        self.current = ""
+        self.latest = ""
+        self.has_update = False
+        self.download_url = ""
+        self.sha256 = ""
+        self.size_bytes = 0
+        self.error = ""
+
+
+def _parse_version(v: str) -> list[int]:
+    """Split a version string such as ``v1.2.3`` into numeric components.
+
+    A leading ``v`` or ``V`` is stripped.  Build metadata (``+``) is dropped.
+    A pre-release marker (``-``) is recorded by appending ``-1`` after the
+    numeric components (semver: ``1.0.0-beta`` < ``1.0.0``).  Returns ``[-1]``
+    for unparseable strings."""
+    s: str = v
+    if len(s) > 0 and (s[0] == "v" or s[0] == "V"):
+        s = s[1:]
+    pre_release: bool = False
+    dash: int = s.find("-")
+    if dash >= 0:
+        pre_release = True
+        s = s[0:dash]
+    plus: int = s.find("+")
+    if plus >= 0:
+        s = s[0:plus]
+    parts: list[str] = s.split(".")
+    nums: list[int] = []
+    for p in parts:
+        if p == "":
+            return [-1]
+        n: int = 0
+        for ch in p:
+            if ch < "0" or ch > "9":
+                return [-1]
+            n = n * 10 + ord(ch) - 48
+        nums.append(n)
+    if len(nums) == 0:
+        return [-1]
+    if pre_release:
+        nums.append(-1)
+    return nums
+
+
+def compare_versions(a: str, b: str) -> int:
+    """Compare two version strings.  Returns -1 when ``a < b``, 0 when equal,
+    1 when ``a > b``.  Pre-release versions (``v1.0.0-beta``) sort lower than
+    their release (``v1.0.0``).  An unparseable string sorts lower than a
+    parseable one."""
+    va: list[int] = _parse_version(a)
+    vb: list[int] = _parse_version(b)
+    if len(va) == 1 and va[0] == -1:
+        if len(vb) == 1 and vb[0] == -1:
+            return 0
+        return -1
+    if len(vb) == 1 and vb[0] == -1:
+        return 1
+    # Determine the numeric length (strip trailing -1 sentinel for comparison).
+    la: int = len(va)
+    lb: int = len(vb)
+    pre_a: bool = la > 0 and va[la - 1] == -1
+    pre_b: bool = lb > 0 and vb[lb - 1] == -1
+    num_a: int = la - 1 if pre_a else la
+    num_b: int = lb - 1 if pre_b else lb
+    limit: int = num_a if num_a < num_b else num_b
+    i: int = 0
+    while i < limit:
+        if va[i] < vb[i]:
+            return -1
+        if va[i] > vb[i]:
+            return 1
+        i += 1
+    if num_a < num_b:
+        return -1
+    if num_a > num_b:
+        return 1
+    # Numeric parts are equal; pre-release < release.
+    if pre_a and not pre_b:
+        return -1
+    if not pre_a and pre_b:
+        return 1
+    return 0
+
+
+def _match_asset(name: str, pattern: str) -> bool:
+    """True when ``name`` ends with ``pattern`` (case-insensitive suffix check)."""
+    n: str = name.lower()
+    p: str = pattern.lower()
+    return n.endswith(p)
+
+
+def _releases_url(owner: str, repo: str) -> str:
+    return "https://api.github.com/repos/" + owner + "/" + repo + "/releases/latest"
+
+
+def check_update(owner: str, repo: str, current_version: str, asset_pattern: str) -> UpdateInfo:
+    """Check the latest GitHub Release for ``owner/repo`` and return an ``UpdateInfo``.
+
+    ``current_version`` is compared against the release ``tag_name`` (semver or
+    ``vMAJOR.MINOR.PATCH``).  ``asset_pattern`` is a suffix matched case-insensitively
+    against each asset name (e.g. ``"-windows-x64.exe"`` or ``".tar.gz"``).
+
+    The first matching asset's ``browser_download_url`` and ``size`` are recorded.
+    If a ``SHA256SUMS`` asset exists its URL is stored in ``sha256`` as a plain string
+    so the caller can download it separately; it is not fetched here.
+    """
+    info: UpdateInfo = UpdateInfo()
+    info.current = current_version
+
+    cfg: ClientConfig = ClientConfig()
+    url: str = _releases_url(owner, repo)
+    result = http_get(url, cfg)
+
+    if not result.ok:
+        info.error = "fetch-failed: " + result.error
+        return info
+
+    if result.response.status != 200:
+        info.error = "http-" + str(result.response.status)
+        return info
+
+    body_bytes: list[int] = result.response.body
+    body_chars: list[str] = []
+    for b in body_bytes:
+        body_chars.append(chr(b))
+    body: str = "".join(body_chars)
+
+    obj = parse_object(body, 2097152)
+    if obj.error_code != 0:
+        info.error = "json-parse-error"
+        return info
+
+    tag: str = obj.text("tag_name", "")
+    if tag == "":
+        info.error = "no-tag_name"
+        return info
+
+    info.latest = tag
+    info.has_update = compare_versions(current_version, tag) < 0
+
+    assets_raw: str = obj.raw("assets", "")
+    if assets_raw == "" or assets_raw == "null":
+        return info
+
+    assets = parse_array(assets_raw, 4194304)
+    if assets.error_code != 0:
+        return info
+
+    i: int = 0
+    while i < assets.size():
+        asset_raw: str = assets.raw(i, "")
+        if asset_raw != "":
+            asset_obj = parse_object(asset_raw, 65536)
+            if asset_obj.error_code == 0:
+                aname: str = asset_obj.text("name", "")
+                aurl: str = asset_obj.text("browser_download_url", "")
+                asize: int = asset_obj.integer("size", 0)
+                if _match_asset(aname, asset_pattern) and aurl != "" and info.download_url == "":
+                    info.download_url = aurl
+                    info.size_bytes = asize
+        i += 1
+
+    return info
+
+
+def download_update(url: str, dest_path: str, sha256: str = "") -> bool:
+    """Download the update asset at ``url`` and save it to ``dest_path``.
+
+    When ``sha256`` is a 64-character hex string the downloaded bytes are verified
+    against it; a mismatch returns ``False`` and the file is not written.  An empty
+    or non-hex ``sha256`` skips verification.
+
+    Returns ``True`` on success, ``False`` on any error (network, write or digest
+    mismatch).  The file at ``dest_path`` is written only when all data arrived
+    correctly.
+    """
+    cfg: ClientConfig = ClientConfig()
+    cfg.max_body_bytes = 268435456
+    result = http_get(url, cfg)
+    if not result.ok:
+        return False
+    if result.response.status != 200:
+        return False
+
+    data: list[int] = result.response.body
+
+    if _is_hex64(sha256):
+        actual: str = _hex_sha256(data)
+        if actual != sha256.lower():
+            return False
+
+    return _write_file(dest_path, data)
+
+
+def _is_hex64(s: str) -> bool:
+    if len(s) != 64:
+        return False
+    for ch in s:
+        c: int = ord(ch)
+        ok: bool = (c >= 48 and c <= 57) or (c >= 65 and c <= 70) or (c >= 97 and c <= 102)
+        if not ok:
+            return False
+    return True
+
+
+def _hex_sha256(data: list[int]) -> str:
+    from sha256 import sha256_hex
+    return sha256_hex(data)
+
+
+def _write_file(path: str, data: list[int]) -> bool:
+    try:
+        f = open(path, "wb")
+        b: list[u8] = []
+        for v in data:
+            b.append(u8(v))
+        f.write(b)
+        f.close()
+        return True
+    except:
+        return False

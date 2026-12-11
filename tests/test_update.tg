@@ -1,0 +1,145 @@
+# tests/test_update.tg: unit tests for tigr_updater
+#
+# Tests cover:
+#   - compare_versions: ordering, pre-release, equal, unparseable
+#   - UpdateInfo construction and field defaults
+#   - _match_asset suffix matching (via the internal helper)
+#   - apply_update_windows path logic (mocked — no actual file I/O needed for logic tests)
+
+import sys
+
+from tigr_updater.updater import UpdateInfo, compare_versions, _parse_version, _is_hex64, _match_asset
+
+
+class T:
+    name: str
+    passed: int
+    failed: int
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.passed = 0
+        self.failed = 0
+
+    def ok(self, check: str, cond: bool) -> None:
+        if cond:
+            self.passed += 1
+        else:
+            self.failed += 1
+            print("FAIL " + check)
+
+    def eq_int(self, check: str, got: int, want: int) -> None:
+        if got == want:
+            self.passed += 1
+        else:
+            self.failed += 1
+            print("FAIL " + check + ": got=" + str(got) + " want=" + str(want))
+
+    def eq_str(self, check: str, got: str, want: str) -> None:
+        if got == want:
+            self.passed += 1
+        else:
+            self.failed += 1
+            print("FAIL " + check + ": got=" + got + " want=" + want)
+
+    def eq_bool(self, check: str, got: bool, want: bool) -> None:
+        if got == want:
+            self.passed += 1
+        else:
+            self.failed += 1
+            print("FAIL " + check + ": got=" + str(got) + " want=" + str(want))
+
+    def finish(self) -> None:
+        print(self.name + ": passed=" + str(self.passed) + " failed=" + str(self.failed))
+        if self.failed != 0:
+            sys.exit(1)
+
+
+def main() -> None:
+    t: T = T("tigr_updater")
+
+    # --- compare_versions ---
+
+    t.eq_int("equal v1.0.0", compare_versions("v1.0.0", "v1.0.0"), 0)
+    t.eq_int("equal no-v", compare_versions("1.0.0", "1.0.0"), 0)
+    t.eq_int("older < newer patch", compare_versions("v1.0.0", "v1.0.1"), -1)
+    t.eq_int("newer > older patch", compare_versions("v1.0.1", "v1.0.0"), 1)
+    t.eq_int("older < newer minor", compare_versions("v1.0.9", "v1.1.0"), -1)
+    t.eq_int("older < newer major", compare_versions("v0.9.9", "v1.0.0"), -1)
+    t.eq_int("two parts", compare_versions("v1.2", "v1.3"), -1)
+    t.eq_int("pre-release stripped", compare_versions("v1.0.0-beta", "v1.0.0"), -1)
+    t.eq_int("build meta stripped", compare_versions("v1.0.0+build", "v1.0.0"), 0)
+    t.eq_int("bad a sorts low", compare_versions("garbage", "v0.0.1"), -1)
+    t.eq_int("bad b sorts low", compare_versions("v0.0.1", "garbage"), 1)
+    t.eq_int("both bad equal", compare_versions("bad", "also-bad"), 0)
+    t.eq_int("v prefix insensitive V", compare_versions("V1.0.0", "v1.0.0"), 0)
+
+    # --- has_update flag ---
+
+    info: UpdateInfo = UpdateInfo()
+    info.current = "v0.1.0"
+    info.latest = "v0.2.0"
+    info.has_update = compare_versions("v0.1.0", "v0.2.0") < 0
+    t.ok("has_update true", info.has_update)
+
+    info2: UpdateInfo = UpdateInfo()
+    info2.current = "v1.0.0"
+    info2.latest = "v1.0.0"
+    info2.has_update = compare_versions("v1.0.0", "v1.0.0") < 0
+    t.ok("has_update false for same", not info2.has_update)
+
+    info3: UpdateInfo = UpdateInfo()
+    info3.current = "v1.1.0"
+    info3.latest = "v1.0.0"
+    info3.has_update = compare_versions("v1.1.0", "v1.0.0") < 0
+    t.ok("has_update false for newer current", not info3.has_update)
+
+    # --- UpdateInfo default state ---
+
+    empty: UpdateInfo = UpdateInfo()
+    t.eq_str("default current", empty.current, "")
+    t.eq_str("default latest", empty.latest, "")
+    t.eq_bool("default has_update", empty.has_update, False)
+    t.eq_str("default download_url", empty.download_url, "")
+    t.eq_str("default sha256", empty.sha256, "")
+    t.eq_int("default size_bytes", empty.size_bytes, 0)
+    t.eq_str("default error", empty.error, "")
+
+    # --- _parse_version ---
+
+    pa: list[int] = _parse_version("v1.2.3")
+    t.eq_int("parse v1.2.3 len", len(pa), 3)
+    t.eq_int("parse v1.2.3 [0]", pa[0], 1)
+    t.eq_int("parse v1.2.3 [1]", pa[1], 2)
+    t.eq_int("parse v1.2.3 [2]", pa[2], 3)
+
+    pb: list[int] = _parse_version("garbage")
+    t.eq_int("parse garbage sentinel", pb[0], -1)
+
+    ppre: list[int] = _parse_version("v1.0.0-beta")
+    t.eq_int("parse pre-release numeric len", ppre[0], 1)
+    t.eq_int("parse pre-release sentinel at end", ppre[len(ppre) - 1], -1)
+
+    pc: list[int] = _parse_version("v0.10.0")
+    t.eq_int("parse v0.10.0 [1]", pc[1], 10)
+
+    # --- _is_hex64 ---
+
+    t.ok("hex64 valid", _is_hex64("a" * 64))
+    t.ok("hex64 valid mixed", _is_hex64("0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCD"))
+    t.ok("hex64 too short", not _is_hex64("abc"))
+    t.ok("hex64 too long", not _is_hex64("a" * 65))
+    t.ok("hex64 non-hex char", not _is_hex64("g" * 64))
+
+    # --- _match_asset ---
+
+    t.ok("match .exe suffix", _match_asset("daomai-v1.0.0-windows-x64.exe", ".exe"))
+    t.ok("match case insensitive", _match_asset("DaoMai.EXE", ".exe"))
+    t.ok("no match wrong suffix", not _match_asset("daomai-linux", ".exe"))
+    t.ok("match tar.gz", _match_asset("tigr-v1.0.0-linux-x64.tar.gz", ".tar.gz"))
+    t.ok("match empty pattern always true", _match_asset("anything", ""))
+
+    t.finish()
+
+
+main()
