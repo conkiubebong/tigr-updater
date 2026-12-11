@@ -1,86 +1,56 @@
 # tigr-updater
 
-Check and apply application updates from GitHub Releases for Tigr programs.
+Check and apply application updates from GitHub Releases in Tigr programs. Downloads the latest release asset, verifies its SHA-256 digest, and replaces the running executable on Windows.
 
 ## Install
 
-```sh
+```
 daomai install tigr-updater
 ```
 
-## Import
+## Quick start
 
-```python
+```tigr
 from tigr_updater import check_update, download_update, apply_update_windows, UpdateInfo
-```
 
-## Usage
-
-```python
-from tigr_updater import check_update, download_update, apply_update_windows
-
-# Check for a newer release on GitHub
-info = check_update("conkiubebong", "myapp", "v1.0.0", "-windows-x64.exe")
-if info.error != "":
-    print("check failed: " + info.error)
-elif info.has_update:
-    print("update available: " + info.latest)
-    ok = download_update(info.download_url, "myapp-new.exe", info.sha256)
+info = check_update("owner", "repo", "v1.0.0", ".exe")
+if info.has_update:
+    ok = download_update(info.download_url, "new.exe", info.sha256)
     if ok:
-        apply_update_windows("myapp-new.exe", "myapp.exe")
-        print("updated — relaunch to run the new version")
-else:
-    print("already up to date (" + info.current + ")")
+        apply_update_windows("new.exe", "current.exe")
 ```
 
 ## API
 
+### `check_update(owner: str, repo: str, current: str, asset_suffix: str) -> UpdateInfo`
+Query the GitHub Releases API for the latest release of `owner/repo`. Compares the latest tag against `current` and finds the asset whose name ends with `asset_suffix`. Returns an `UpdateInfo` struct.
+
+### `download_update(url: str, dest: str, expected_sha256: str) -> bool`
+Download the file at `url` to `dest` and verify its SHA-256 digest against `expected_sha256`. Returns `True` on success.
+
+### `apply_update_windows(new_exe: str, current_exe: str) -> None`
+Replace `current_exe` with `new_exe` and restart the process (Windows x64 only).
+
+### `compare_versions(a: str, b: str) -> int`
+Compare two version strings. Returns `-1` when `a < b`, `0` when equal, `1` when `a > b`. Pre-release versions (`v1.0.0-beta`) sort lower than their release (`v1.0.0`).
+
 ### `UpdateInfo`
+Result of `check_update`.
+- `has_update: bool` — True when `latest` is newer than `current`
+- `current: str` — the version passed in
+- `latest: str` — the latest published version tag
+- `download_url: str` — download URL for the matching asset
+- `sha256: str` — expected SHA-256 hex digest of the asset
+- `size_bytes: int` — file size in bytes
+- `error: str` — non-empty when the check failed
 
-| Field | Type | Description |
-|---|---|---|
-| `current` | `str` | The version string passed to `check_update` |
-| `latest` | `str` | The `tag_name` from the latest GitHub Release |
-| `has_update` | `bool` | True when `latest` is a newer semver than `current` |
-| `download_url` | `str` | `browser_download_url` of the first matching asset |
-| `sha256` | `str` | Reserved for a digest value (populated by the caller from a SUMS file) |
-| `size_bytes` | `int` | Size of the matched asset in bytes |
-| `error` | `str` | Non-empty when the check itself failed |
+## Platform support
 
-### `check_update(owner, repo, current_version, asset_pattern) -> UpdateInfo`
+| Platform | Status |
+|----------|--------|
+| Windows x64 | ✅ |
+| Linux x64 | ❌ |
+| Android ARM64 | ❌ |
 
-Fetches `https://api.github.com/repos/{owner}/{repo}/releases/latest`, parses
-the JSON, and returns an `UpdateInfo`.  `asset_pattern` is a case-insensitive
-suffix matched against each asset name (for example `"-windows-x64.exe"`).
-
-**Note:** the GitHub API endpoint is HTTPS. Until `tigr-tls` is released, network
-calls succeed only when routed through an HTTP mirror or proxy.
-
-### `download_update(url, dest_path, sha256="") -> bool`
-
-Downloads the asset at `url` and writes it to `dest_path`.  When `sha256` is a
-64-character hex string the digest is verified before writing; a mismatch returns
-`False`.
-
-### `apply_update_windows(new_exe, current_exe) -> bool`
-
-Renames `current_exe` to `current_exe + ".old"` and copies `new_exe` to
-`current_exe`.  Returns `True` when both steps succeed.  The `.old` file is kept
-as a recoverable backup.  Call this only inside a Windows build.
-
-### `compare_versions(a, b) -> int`
-
-Compares two version strings (`v1.2.3` style).  Returns `-1`, `0` or `1`.
-
-## Dependencies
-
-- `tigr-http` — HTTP client
-- `tigr-json` — JSON parsing
-- `tigr-sha256` — digest verification
-
-## Origin
-
-https://github.com/jaemk/self_update
-
-Port of the `self_update` Rust crate (MIT).  The core logic (GitHub Releases API
-query, asset selection, binary replacement) is re-implemented in Tigr.
+## License
+MIT or Apache-2.0 — see LICENSE files.
