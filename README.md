@@ -1,56 +1,35 @@
 # tigr-updater
 
-Check and apply application updates from GitHub Releases in Tigr programs. Downloads the latest release asset, verifies its SHA-256 digest, and replaces the running executable on Windows.
+Version comparison and GitHub Releases update helpers for Tigr programs.
+
+**Status with DaoMai 0.2.7:** only version comparison is usable. `check_update` returns an error because it needs HTTPS, and programs that call `download_update` or `apply_update_windows` do not compile. See [troubleshooting](updater/docs/troubleshooting.md).
 
 ## Install
 
+`daomai install tigr-updater` does not work yet: `update.json` lists no release. Clone this repository and its dependencies side by side and pass each one with `--path`:
+
 ```
-daomai install tigr-updater
+daomai run --path tigr-updater --path tigr-http --path tigr-net --path tigr-fs --path tigr-compression --path tigr-cookie --path tigr-json --path tigr-sha256 app.tg
 ```
 
 ## Quick start
 
 ```tigr
-from tigr_updater import check_update, download_update, apply_update_windows, UpdateInfo
+from updater import compare_versions
 
-info = check_update("owner", "repo", "v1.0.0", ".exe")
-if info.has_update:
-    ok = download_update(info.download_url, "new.exe", info.sha256)
-    if ok:
-        apply_update_windows("new.exe", "current.exe")
+def main() -> None:
+    print(compare_versions("v1.0.0", "v1.2.0"))    # -1: an update is newer
+
+main()
 ```
 
-## API
+## Imports
 
-### `check_update(owner: str, repo: str, current: str, asset_suffix: str) -> UpdateInfo`
-Query the GitHub Releases API for the latest release of `owner/repo`. Compares the latest tag against `current` and finds the asset whose name ends with `asset_suffix`. Returns an `UpdateInfo` struct.
+| Import | Gives | Page |
+|---|---|---|
+| `updater` | `compare_versions`, `check_update`, `download_update`, `UpdateInfo` | [Versions](updater/docs/versions.md), [Releases](updater/docs/releases.md) |
+| `tigr_updater` | the same names and `apply_update_windows` | [Replacing the executable](updater/docs/windows.md) |
 
-### `download_update(url: str, dest: str, expected_sha256: str) -> bool`
-Download the file at `url` to `dest` and verify its SHA-256 digest against `expected_sha256`. Returns `True` on success.
+The tag `v0.1.0` has only `tigr_updater`; `updater` is new after it.
 
-### `apply_update_windows(new_exe: str, current_exe: str) -> None`
-Replace `current_exe` with `new_exe` and restart the process (Windows x64 only).
-
-### `compare_versions(a: str, b: str) -> int`
-Compare two version strings. Returns `-1` when `a < b`, `0` when equal, `1` when `a > b`. Pre-release versions (`v1.0.0-beta`) sort lower than their release (`v1.0.0`).
-
-### `UpdateInfo`
-Result of `check_update`.
-- `has_update: bool` — True when `latest` is newer than `current`
-- `current: str` — the version passed in
-- `latest: str` — the latest published version tag
-- `download_url: str` — download URL for the matching asset
-- `sha256: str` — expected SHA-256 hex digest of the asset
-- `size_bytes: int` — file size in bytes
-- `error: str` — non-empty when the check failed
-
-## Platform support
-
-| Platform | Status |
-|----------|--------|
-| Windows x64 | ✅ |
-| Linux x64 | ❌ |
-| Android ARM64 | ❌ |
-
-## License
-MIT or Apache-2.0 — see LICENSE files.
+Full index: [updater/docs/README.md](updater/docs/README.md). Licence: MIT or Apache-2.0.
