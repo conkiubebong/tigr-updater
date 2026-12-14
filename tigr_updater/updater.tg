@@ -8,6 +8,8 @@ only (useful against a local test server or HTTP mirror).  Pass the full URL exp
 
 from tigr_http.netclient import http_get, ClientConfig
 from tigr_json import parse_object, parse_array
+from tigrfs.types import FsError
+from tigr_updater_sys import write_atomic
 
 
 class UpdateInfo:
@@ -130,9 +132,9 @@ def check_update(owner: str, repo: str, current_version: str, asset_pattern: str
     ``vMAJOR.MINOR.PATCH``).  ``asset_pattern`` is a suffix matched case-insensitively
     against each asset name (e.g. ``"-windows-x64.exe"`` or ``".tar.gz"``).
 
-    The first matching asset's ``browser_download_url`` and ``size`` are recorded.
-    If a ``SHA256SUMS`` asset exists its URL is stored in ``sha256`` as a plain string
-    so the caller can download it separately; it is not fetched here.
+    The first matching asset's ``browser_download_url``, ``size`` and SHA-256 ``digest``
+    are recorded.  ``sha256`` stays empty when the release data has no digest for the
+    asset; ``download_update`` then refuses it, so get the digest from a source you trust.
     """
     info: UpdateInfo = UpdateInfo()
     info.current = current_version
@@ -188,6 +190,7 @@ def check_update(owner: str, repo: str, current_version: str, asset_pattern: str
                 if _match_asset(aname, asset_pattern) and aurl != "" and info.download_url == "":
                     info.download_url = aurl
                     info.size_bytes = asize
+                    info.sha256 = _digest_sha256(asset_obj.text("digest", ""))
         i += 1
 
     return info
@@ -196,14 +199,16 @@ def check_update(owner: str, repo: str, current_version: str, asset_pattern: str
 def download_update(url: str, dest_path: str, sha256: str = "") -> bool:
     """Download the update asset at ``url`` and save it to ``dest_path``.
 
-    When ``sha256`` is a 64-character hex string the downloaded bytes are verified
-    against it; a mismatch returns ``False`` and the file is not written.  An empty
-    or non-hex ``sha256`` skips verification.
+    ``sha256`` is required: the 64-character hex digest of the expected file, in either
+    case.  When it is empty or malformed nothing is fetched and the result is ``False``.
+    Data whose digest differs is never written.
 
-    Returns ``True`` on success, ``False`` on any error (network, write or digest
-    mismatch).  The file at ``dest_path`` is written only when all data arrived
-    correctly.
+    Returns ``True`` on success, ``False`` on any error (missing or malformed digest,
+    network, digest mismatch or write).  The file at ``dest_path`` is replaced only by
+    verified data, in one step.
     """
+    if not _is_hex64(sha256):
+        return False
     cfg: ClientConfig = ClientConfig()
     cfg.max_body_bytes = 268435456
     result = http_get(url, cfg)
@@ -214,12 +219,20 @@ def download_update(url: str, dest_path: str, sha256: str = "") -> bool:
 
     data: list[int] = result.response.body
 
-    if _is_hex64(sha256):
-        actual: str = _hex_sha256(data)
-        if actual != sha256.lower():
-            return False
+    if _hex_sha256(data) != sha256.lower():
+        return False
 
     return _write_file(dest_path, data)
+
+
+def _digest_sha256(digest: str) -> str:
+    """The hex part of a GitHub asset ``digest`` (``sha256:<hex>``), or ``""``."""
+    if not digest.startswith("sha256:"):
+        return ""
+    value: str = digest[7:]
+    if not _is_hex64(value):
+        return ""
+    return value
 
 
 def _is_hex64(s: str) -> bool:
@@ -240,12 +253,7 @@ def _hex_sha256(data: list[int]) -> str:
 
 def _write_file(path: str, data: list[int]) -> bool:
     try:
-        f = open(path, "wb")
-        b: list[u8] = []
-        for v in data:
-            b.append(u8(v))
-        f.write(b)
-        f.close()
+        write_atomic(path, data)
         return True
-    except:
+    except FsError:
         return False

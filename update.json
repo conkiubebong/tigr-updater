@@ -4,7 +4,8 @@
   "latest": "",
   "versions": {},
   "imports": [
-    "tigr_updater"
+    "tigr_updater",
+    "tigr_updater_sys"
   ],
   "verified_targets": []
 }

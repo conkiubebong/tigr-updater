@@ -25,9 +25,10 @@ Once the request can succeed, the code is written to do this:
 
 - set `latest` from the release `tag_name`, and `has_update` when it is newer than `current_version` by the [comparison rules](versions.md);
 - take the first asset whose name ends with `asset_pattern`, ignoring case, and set `download_url` and `size_bytes`;
+- set `sha256` from the asset's `digest` field when it reads `sha256:<64 hex characters>`;
 - leave `download_url` empty when no asset matches, even if `has_update` is `True`.
 
-It never fills `sha256`: no checksum file is looked up or fetched.
+`sha256` stays empty when the release data has no such digest. No checksum file is looked up or fetched. The digest comes from the same server as the file, so it detects a damaged or replaced download, not a tampered release.
 
 ## UpdateInfo
 
@@ -37,7 +38,7 @@ It never fills `sha256`: no checksum file is looked up or fetched.
 | `latest` | `str` | tag of the latest release |
 | `has_update` | `bool` | `latest` is newer than `current` |
 | `download_url` | `str` | URL of the matching asset, or empty |
-| `sha256` | `str` | always empty after `check_update` |
+| `sha256` | `str` | SHA-256 of the matching asset, or empty |
 | `size_bytes` | `int` | size of the matching asset |
 | `error` | `str` | empty when the check succeeded |
 
@@ -47,10 +48,20 @@ Possible `error` values: `fetch-failed: <reason>`, `http-<status>`, `json-parse-
 
 `download_update(url: str, dest_path: str, sha256: str = "") -> bool`
 
-**A program that calls it does not compile with DaoMai 0.2.7**, because it writes the file with `open`. See [troubleshooting](troubleshooting.md).
+It installs only verified data:
 
-What the source is written to do:
+- `sha256` must be exactly 64 hex characters, in either case. **An empty or malformed value returns `False` and nothing is fetched.** The default is empty, so the argument is required in practice. A value such as `sha256:<hex>` is malformed;
+- `url` is fetched (`http://` only) with a 256 MiB body limit;
+- if the SHA-256 digest of the data differs, the result is `False` and `dest_path` is not touched;
+- otherwise `dest_path` is replaced in one step and the result is `True`. Network, status and write failures return `False`.
 
-- fetch `url` (`http://` only) with a 256 MiB body limit;
-- compare the SHA-256 digest only when `sha256` is exactly 64 hex characters. **An empty or malformed value skips verification**, so check the value yourself and get it from a source you trust;
-- write `dest_path` and return `True`, or return `False` on a network, status, digest or write failure.
+```tigr
+from updater import download_update
+
+def main() -> None:
+    expected: str = "30e4af48343ed4e5b11ac1d072de79d7b02107894975ceda841cce472a63ab33"
+    if not download_update("http://127.0.0.1:8000/app.exe", "new.exe", expected):
+        print("not installed")
+
+main()
+```

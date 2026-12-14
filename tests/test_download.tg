@@ -1,0 +1,95 @@
+# tests/test_download.tg: download_update must only install data that matches a SHA-256,
+# and apply_update_windows replaces a file and keeps the old one.
+#
+# Needs a local HTTP server that answers every GET with the 11 bytes "new version";
+# tests/run_local_tests.ps1 starts it and passes the port.
+
+import sys
+import tigrfs_windows as fs
+
+from tigr_updater import download_update, apply_update_windows
+
+_GOOD: str = "30e4af48343ed4e5b11ac1d072de79d7b02107894975ceda841cce472a63ab33"
+
+
+class Tally:
+    passed: int
+    failed: int
+
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failed = 0
+
+    def ok(self, check: str, cond: bool) -> None:
+        if cond:
+            self.passed += 1
+        else:
+            self.failed += 1
+            print("FAIL " + check)
+
+
+def refused(t: Tally, url: str, dest: str, check: str, sha256: str) -> None:
+    t.ok(check + " returns False", not download_update(url, dest, sha256))
+    t.ok(check + " writes nothing", not fs.exists(dest))
+    if fs.exists(dest):
+        fs.remove_file(dest)
+
+
+def test_download(t: Tally, url: str, d: str) -> None:
+    dest: str = fs.path_join(d, "new.bin")
+    t.ok("no sha256 argument returns False", not download_update(url, dest))
+    t.ok("no sha256 argument writes nothing", not fs.exists(dest))
+    if fs.exists(dest):
+        fs.remove_file(dest)
+    refused(t, url, dest, "empty sha256", "")
+    refused(t, url, dest, "short sha256", _GOOD[0:63])
+    refused(t, url, dest, "long sha256", _GOOD + "0")
+    refused(t, url, dest, "non-hex sha256", "z" * 64)
+    refused(t, url, dest, "prefixed sha256", "sha256:" + _GOOD)
+    refused(t, url, dest, "wrong sha256", "0" * 64)
+
+    fs.write_file(dest, fs.utf8_bytes("previous"))
+    t.ok("refused download returns False over a file", not download_update(url, dest, ""))
+    t.ok("refused download keeps the file", fs.read_text(dest) == "previous")
+
+    t.ok("right sha256 returns True", download_update(url, dest, _GOOD))
+    t.ok("right sha256 writes the bytes", fs.read_text(dest) == "new version")
+    fs.remove_file(dest)
+    t.ok("upper-case sha256 returns True", download_update(url, dest, _GOOD.upper()))
+    t.ok("upper-case sha256 writes the bytes", fs.read_text(dest) == "new version")
+    t.ok("unwritable path returns False", not download_update(url, fs.path_join(d, "no/such/dir.bin"), _GOOD))
+
+
+def test_apply(t: Tally, d: str) -> None:
+    cur: str = fs.path_join(d, "app.bin")
+    new: str = fs.path_join(d, "next.bin")
+    fs.write_file(cur, fs.utf8_bytes("v1"))
+    fs.write_file(new, fs.utf8_bytes("v2"))
+    t.ok("apply returns True", apply_update_windows(new, cur))
+    t.ok("apply installs the new file", fs.read_text(cur) == "v2")
+    t.ok("apply keeps the old file", fs.read_text(cur + ".old") == "v1")
+    fs.write_file(new, fs.utf8_bytes("v3"))
+    t.ok("second apply returns True", apply_update_windows(new, cur))
+    t.ok("second apply replaces the backup", fs.read_text(cur + ".old") == "v2")
+    t.ok("missing new file returns False", not apply_update_windows(fs.path_join(d, "none"), cur))
+    t.ok("missing new file restores the current one", fs.read_text(cur) == "v3")
+    t.ok("missing current file returns False", not apply_update_windows(new, fs.path_join(d, "none")))
+
+
+def main() -> None:
+    # The port is the last argument: Linux builds of 0.2.7 leave the program name out of argv.
+    port: str = sys.argv[len(sys.argv) - 1] if len(sys.argv) > 0 else ""
+    if port == "" or port[0] < "0" or port[0] > "9":
+        print("usage: test_download <port>  (run tests/run_local_tests.ps1)")
+        sys.exit(2)
+    t: Tally = Tally()
+    d: str = fs.make_temp_dir("", "tigr-updater-")
+    test_download(t, "http://127.0.0.1:" + port + "/app.bin", d)
+    test_apply(t, d)
+    fs.remove_all(d)
+    print("download: passed=" + str(t.passed) + " failed=" + str(t.failed))
+    if t.failed != 0:
+        sys.exit(1)
+
+
+main()

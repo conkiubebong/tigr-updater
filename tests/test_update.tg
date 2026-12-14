@@ -8,7 +8,7 @@
 
 import sys
 
-from tigr_updater.updater import UpdateInfo, compare_versions, _parse_version, _is_hex64, _match_asset
+from tigr_updater.updater import UpdateInfo, compare_versions, _parse_version, _is_hex64, _match_asset, _digest_sha256
 
 
 class T:
@@ -130,6 +130,15 @@ def main() -> None:
     t.ok("hex64 too short", not _is_hex64("abc"))
     t.ok("hex64 too long", not _is_hex64("a" * 65))
     t.ok("hex64 non-hex char", not _is_hex64("g" * 64))
+
+    # --- _digest_sha256 (the "digest" field of a release asset) ---
+
+    t.eq_str("digest sha256", _digest_sha256("sha256:" + "a" * 64), "a" * 64)
+    t.eq_str("digest empty", _digest_sha256(""), "")
+    t.eq_str("digest other algorithm", _digest_sha256("sha512:" + "a" * 64), "")
+    t.eq_str("digest without prefix", _digest_sha256("a" * 64), "")
+    t.eq_str("digest too short", _digest_sha256("sha256:abc"), "")
+    t.eq_str("digest non-hex", _digest_sha256("sha256:" + "g" * 64), "")
 
     # --- _match_asset ---
 

@@ -10,8 +10,11 @@ Usage::
         if ok:
             apply_update_windows("new.exe", "current.exe")
 
-Requires ``tigr-http`` for the HTTP client, ``tigr-json`` for JSON parsing and
-``tigr-sha256`` for digest verification.  The GitHub API endpoint is HTTPS; until
+``download_update`` installs only data that matches ``sha256``; without one it returns ``False``.
+
+Requires ``tigr-http`` for the HTTP client, ``tigr-json`` for JSON parsing,
+``tigr-sha256`` for digest verification and ``tigr-fs`` (with ``tigr-win32`` on Windows)
+for files.  The GitHub API endpoint is HTTPS; until
 ``tigr-tls`` is available the network calls succeed only through an HTTP proxy or
 a local test server that mirrors the same JSON structure.
 """

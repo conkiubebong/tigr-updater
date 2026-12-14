@@ -1,0 +1,8 @@
+# tigr_updater_sys - the file calls tigr_updater is built on. This file is the DEFAULT selection:
+# Windows x64 (tigr-fs over tigr-win32). A program that targets Linux puts its own file with this
+# name next to the program (local source files win over installed modules), like tigr_net_sys:
+#
+#     # tigr_updater_sys.tg  (Linux)
+#     from tigrfs_linux import write_atomic, rename_path, copy_file
+#
+from tigrfs_windows import write_atomic, rename_path, copy_file
