@@ -1,12 +1,26 @@
 {
   "name": "tigr_updater",
   "description": "Check and apply application updates from GitHub Releases for Tigr programs.",
-  "latest": "",
-  "versions": {},
+  "latest": "v0.1.0",
+  "versions": {
+    "v0.1.0": {
+      "url": "https://github.com/conkiubebong/tigr_updater/releases/download/v0.1.0/tigr_updater-v0.1.0.zip",
+      "sha256": "bb79beae825e7ad1810dd9e9e6c6112a225c2994fb30ca28e7e63a373214969b",
+      "date": "2026-12-15",
+      "dependencies": {
+        "tigr_fs": "v0.2.0",
+        "tigr_http": "v0.4.0",
+        "tigr_json": "v0.4.0",
+        "tigr_sha256": "v0.4.0"
+      }
+    }
+  },
   "imports": [
     "updater",
     "tigr_updater",
     "tigr_updater_sys"
   ],
-  "verified_targets": []
+  "verified_targets": [
+    "windows-x64"
+  ]
 }
