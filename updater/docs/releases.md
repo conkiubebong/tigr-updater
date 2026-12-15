@@ -4,7 +4,7 @@
 
 `check_update(owner: str, repo: str, current_version: str, asset_pattern: str) -> UpdateInfo`
 
-It asks `https://api.github.com/repos/{owner}/{repo}/releases/latest` for the latest release. The HTTP client it uses (`tigr-http`) accepts only `http://` URLs, and the address cannot be changed by the caller. **So every call currently returns an error:**
+It asks `https://api.github.com/repos/{owner}/{repo}/releases/latest` for the latest release. The HTTP client it uses (`tigr_http`) accepts only `http://` URLs, and the address cannot be changed by the caller. **So every call currently returns an error:**
 
 ```tigr
 from updater import check_update

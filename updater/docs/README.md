@@ -1,4 +1,4 @@
-# tigr-updater documentation
+# tigr_updater documentation
 
 - [Comparing versions](versions.md): works.
 - [Checking and downloading a release](releases.md): the API, the checksum rule and the current limits.

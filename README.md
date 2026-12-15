@@ -1,4 +1,4 @@
-# tigr-updater
+# tigr_updater
 
 Version comparison and GitHub Releases update helpers for Tigr programs.
 
@@ -8,10 +8,10 @@ Version comparison and GitHub Releases update helpers for Tigr programs.
 
 ## Install
 
-`daomai install tigr-updater` does not work yet: `update.json` lists no release. Clone this repository and its dependencies side by side and pass each one with `--path`:
+`daomai install tigr_updater` does not work yet: `update.json` lists no release. Clone this repository and its dependencies side by side and pass each one with `--path`:
 
 ```
-daomai run --path tigr-updater --path tigr-http --path tigr-net --path tigr-fs --path tigr-win32 --path tigr-compression --path tigr-cookie --path tigr-json --path tigr-sha256 app.tg
+daomai run --path tigr_updater --path tigr_http --path tigr_net --path tigr_fs --path tigr_win32 --path tigr_compression --path tigr_cookie --path tigr_json --path tigr_sha256 app.tg
 ```
 
 For a Linux build, put these two files next to your program:
@@ -46,6 +46,6 @@ main()
 
 The tag `v0.1.0` has only `tigr_updater`; `updater` is new after it.
 
-Tests: `tests/run_local_tests.ps1`, with the dependencies cloned next to this repository.
+Tests: `tests/run_tests.ps1`, with the dependencies cloned next to this repository.
 
 Full index: [updater/docs/README.md](updater/docs/README.md). Licence: MIT or Apache-2.0.

@@ -18,7 +18,7 @@ A Linux build is using the Windows file calls. Add the `tigr_updater_sys.tg` fil
 
 ## module not found
 
-The module needs other modules on the search path: `tigr-http`, `tigr-json`, `tigr-sha256`, `tigr-fs` and `tigr-win32` (also for Linux builds), plus what `tigr-http` itself imports (`tigr-net`, `tigr-compression`, `tigr-cookie`). See the command in the [repository README](../../README.md#install).
+The module needs other modules on the search path: `tigr_http`, `tigr_json`, `tigr_sha256`, `tigr_fs` and `tigr_win32` (also for Linux builds), plus what `tigr_http` itself imports (`tigr_net`, `tigr_compression`, `tigr_cookie`). See the command in the [repository README](../../README.md#install).
 
 ## daomai install: update.json has no valid latest release asset
 

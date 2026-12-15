@@ -1,4 +1,4 @@
-# Run every test of tigr-updater from a clone, with the dependencies cloned next to it.
+# Run every test of tigr_updater from a clone, with the dependencies cloned next to it.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_local_tests.ps1 [-Daomai PATH] [-Deps DIR]
 #
@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 if ($Deps -eq "") { $Deps = Split-Path -Parent $root }
 $paths = @("--path", $root)
-foreach ($m in "tigr-http", "tigr-net", "tigr-fs", "tigr-win32", "tigr-compression", "tigr-cookie", "tigr-json", "tigr-sha256") {
+foreach ($m in "tigr_http", "tigr_net", "tigr_fs", "tigr_win32", "tigr_compression", "tigr_cookie", "tigr_json", "tigr_sha256") {
     $dir = Join-Path $Deps $m
     if (-not (Test-Path $dir)) { throw "$m checkout not found at $dir : pass -Deps DIR" }
     $paths += "--path", $dir

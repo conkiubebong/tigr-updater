@@ -2,7 +2,7 @@
 
 ## Capabilities
 
-Distribution `tigr-updater` exposes `import updater` (portable names) and `import tigr_updater` (all names). State with DaoMai 0.2.7:
+Distribution `tigr_updater` exposes `import updater` (portable names) and `import tigr_updater` (all names). State with DaoMai 0.2.7:
 
 | Capability | Public API | State | Tested targets |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ The Tigr implementation is an independent re-implementation of the same workflow
 
 ## Dependencies
 
-- `tigr-http`: HTTP/1.1 client (`netclient.http_get`, `ClientConfig`)
-- `tigr-json`: JSON parsing (`parse_object`, `parse_array`)
-- `tigr-sha256`: SHA-256 digest (`sha256_hex`)
-- `tigr-fs`: atomic write, rename and copy; needs `tigr-win32` on Windows
+- `tigr_http`: HTTP/1.1 client (`netclient.http_get`, `ClientConfig`)
+- `tigr_json`: JSON parsing (`parse_object`, `parse_array`)
+- `tigr_sha256`: SHA-256 digest (`sha256_hex`)
+- `tigr_fs`: atomic write, rename and copy; needs `tigr_win32` on Windows
