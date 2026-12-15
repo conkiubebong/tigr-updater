@@ -1,5 +1,5 @@
 # tigr_updater_sys - the file calls tigr_updater is built on. This file is the DEFAULT selection:
-# Windows x64 (tigr-fs over tigr-win32). A program that targets Linux puts its own file with this
+# Windows x64 (tigr_fs over tigr_win32). A program that targets Linux puts its own file with this
 # name next to the program (local source files win over installed modules), like tigr_net_sys:
 #
 #     # tigr_updater_sys.tg  (Linux)

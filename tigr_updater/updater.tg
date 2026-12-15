@@ -1,7 +1,7 @@
 """Platform-neutral core: check for and download updates from GitHub Releases.
 
 The GitHub Releases API endpoint (``https://api.github.com/repos/{owner}/{repo}/releases/latest``)
-requires HTTPS. Until ``tigr-tls`` is released this module's network functions work over plain HTTP
+requires HTTPS. Until ``tigr_tls`` is released this module's network functions work over plain HTTP
 only (useful against a local test server or HTTP mirror).  Pass the full URL explicitly to
 ``check_update`` and ``download_update`` to point them at an HTTP endpoint during development.
 """

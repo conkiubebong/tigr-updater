@@ -83,7 +83,7 @@ def main() -> None:
         print("usage: test_download <port>  (run tests/run_local_tests.ps1)")
         sys.exit(2)
     t: Tally = Tally()
-    d: str = fs.make_temp_dir("", "tigr-updater-")
+    d: str = fs.make_temp_dir("", "tigr_updater-")
     test_download(t, "http://127.0.0.1:" + port + "/app.bin", d)
     test_apply(t, d)
     fs.remove_all(d)

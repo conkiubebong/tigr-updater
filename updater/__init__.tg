@@ -1,4 +1,4 @@
-"""updater: the portable part of tigr-updater.
+"""updater: the portable part of tigr_updater.
 
 Version comparison, the GitHub release check and the download helper. The Windows file replacement
 is platform specific and stays in ``tigr_updater``. See ``docs/`` for what currently works.

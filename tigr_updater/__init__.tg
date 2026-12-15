@@ -12,10 +12,10 @@ Usage::
 
 ``download_update`` installs only data that matches ``sha256``; without one it returns ``False``.
 
-Requires ``tigr-http`` for the HTTP client, ``tigr-json`` for JSON parsing,
-``tigr-sha256`` for digest verification and ``tigr-fs`` (with ``tigr-win32`` on Windows)
+Requires ``tigr_http`` for the HTTP client, ``tigr_json`` for JSON parsing,
+``tigr_sha256`` for digest verification and ``tigr_fs`` (with ``tigr_win32`` on Windows)
 for files.  The GitHub API endpoint is HTTPS; until
-``tigr-tls`` is available the network calls succeed only through an HTTP proxy or
+``tigr_tls`` is available the network calls succeed only through an HTTP proxy or
 a local test server that mirrors the same JSON structure.
 """
 

@@ -18,7 +18,7 @@ foreach ($m in "tigr_http", "tigr_net", "tigr_fs", "tigr_win32", "tigr_compressi
     if (-not (Test-Path $dir)) { throw "$m checkout not found at $dir : pass -Deps DIR" }
     $paths += "--path", $dir
 }
-$work = Join-Path ([IO.Path]::GetTempPath()) ("tigr-updater-tests-" + [guid]::NewGuid().ToString("N"))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("tigr_updater-tests-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force $work | Out-Null
 
 $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
