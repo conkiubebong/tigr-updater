@@ -1,6 +1,10 @@
 {
   "name": "tigr_updater",
   "description": "Check and apply application updates from GitHub Releases for Tigr programs.",
+  "summary": "Version comparison and GitHub Releases update helpers: download with SHA-256 check (http only for now) and apply update on Windows; check_update needs HTTPS.",
+  "domain": "system-os",
+  "use_when": "Compare versions and self-update a Windows app from GitHub release assets.",
+  "keywords": ["updater", "auto update", "self update", "github releases", "version compare", "semver", "sha-256"],
   "latest": "v0.1.0",
   "versions": {
     "v0.1.0": {
